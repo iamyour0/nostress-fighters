@@ -52,7 +52,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#101d31
 <div class="controlGroup"><button data-key="left">◀ 뒤로/이동</button><button data-key="right">이동 ▶</button><button data-key="jump">점프</button><button class="defense" data-key="crouch">앉기</button></div>
 <div class="controlGroup"><button class="attack" data-key="punch">주먹(상단) J</button><button class="attack" data-key="kick">발차기(하단) K</button><button class="special" data-key="special">필살기 L</button></div>
 </div>
-<div class="progress">조작: A/D 이동 · W 점프 · S 앉기 · J 주먹(상단) · K 발차기(하단) · L 필살기. 상대 공격 순간 반대 방향으로 이동하면 자동 방어!</div>
+<div class="progress">회피 규칙: S로 앉으면 주먹 공격은 명중하지 않음 · W로 점프해 공중에 있으면 발차기는 명중하지 않음. J 주먹(상단) · K 발차기(하단) · L 필살기 · 뒤로 이동=자동 방어</div>
 </section>
 </div>
 <div class="overlay" id="overlay"><div class="dialog"><h2 id="dialogTitle">ROUND CLEAR!</h2><p id="dialogText"></p><button class="primary" id="dialogBtn">다음 대결</button></div></div>
@@ -134,23 +134,43 @@ function updateHud(){
 }
 function setMessage(t){$('message').textContent=t}
 function attack(f,type){
- if(f.cool>0||f.hp<=0)return;
- f.attack=type==='special'?24:type==='kick'?18:12;f.attackType=type;f.cool=type==='special'?78:type==='kick'?38:24;
- const distance=Math.abs(f.x-(f.isPlayer?enemy.x:player.x));
+ if(!f||f.cool>0||f.hp<=0)return;
+ f.attack=type==='special'?24:type==='kick'?18:12;
+ f.attackType=type;
+ f.cool=type==='special'?78:type==='kick'?38:24;
  const target=f.isPlayer?enemy:player;
+ if(!target)return;
+ const distance=Math.abs(f.x-target.x);
  const range=type==='special'?230:type==='kick'?125:110;
- if(distance<range&&Math.abs(f.y-target.y)<95){
-  // 주먹은 상단: 앉으면 회피. 발차기는 하단: 점프하면 회피.
-  const evaded=(type==='punch'&&target.crouch)||(type==='kick'&&!target.ground);
-  if(!evaded){
+ if(distance<range&&Math.abs(f.y-target.y)<125){
+  // 회피 규칙은 공격 판정에서 가장 먼저 적용:
+  // 주먹(상단)은 앉은 상대에게 절대 명중하지 않고,
+  // 발차기(하단)는 공중에 떠 있는 상대에게 절대 명중하지 않는다.
+  const evaded=(type==='punch'&&target.crouch===true)||
+               (type==='kick'&&target.ground===false);
+  if(evaded){
+   if(f.isPlayer){
+    setMessage(type==='punch'?'상대가 앉아서 주먹을 피했습니다!':'상대가 점프해서 발차기를 피했습니다!');
+   }else{
+    setMessage(type==='punch'?'앉아서 상대의 주먹을 피했습니다!':'점프로 상대의 발차기를 피했습니다!');
+   }
+  }else{
    let dmg=(type==='special'?27:type==='kick'?15:10)*f.c.power;
    if(type==='special'&&distance>145)dmg*=.72;
    if(target.guard)dmg*=.18;
-   target.hp=Math.max(0,target.hp-dmg);target.flash=10;
+   target.hp=Math.max(0,target.hp-dmg);
+   target.flash=10;
    target.x+=f.dir*(type==='kick'?20:13);
   }
  }
  updateHud();
+}
+function startJump(f){
+ if(f&&f.ground&&f.hp>0){
+  f.vy=-12;
+  f.ground=false;
+  f.crouch=false;
+ }
 }
 function controls(f,dt){
  if(f.hp<=0)return;
@@ -214,11 +234,37 @@ $('startBtn').disabled=false;renderRoster();$('pickInfo').textContent='한국 �
 $('startBtn').onclick=()=>{opponents=countries.map((_,i)=>i).filter(i=>i!==chosen);stage=0;finalMatch=false;$('selectScreen').style.display='none';$('gameScreen').style.display='block';beginRound();};
 $('restartTop').onclick=()=>location.reload();
 const keyMap={a:'left',d:'right',w:'jump',s:'crouch',j:'punch',k:'kick',l:'special'};
-window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(keyMap[k]){keys[keyMap[k]]=true;e.preventDefault();if(k==='j')attack(player,'punch');if(k==='k')attack(player,'kick');if(k==='l')attack(player,'special')}});
-window.addEventListener('keyup',e=>{let k=e.key.toLowerCase();if(keyMap[k])keys[keyMap[k]]=false});
+window.addEventListener('keydown',e=>{
+ let k=e.key.toLowerCase();
+ if(keyMap[k]){
+  keys[keyMap[k]]=true;
+  e.preventDefault();
+  // 입력 프레임과 공격 판정 프레임이 겹쳐도 회피 자세가 먼저 반영되도록 즉시 갱신
+  if(k==='s'&&player&&player.ground)player.crouch=true;
+  if(k==='w'&&player)startJump(player);
+  if(k==='j')attack(player,'punch');
+  if(k==='k')attack(player,'kick');
+  if(k==='l')attack(player,'special');
+ }
+});
+window.addEventListener('keyup',e=>{
+ let k=e.key.toLowerCase();
+ if(keyMap[k]){
+  keys[keyMap[k]]=false;
+  if(k==='s'&&player)player.crouch=false;
+ }
+});
 document.querySelectorAll('[data-key]').forEach(b=>{
- const k=b.dataset.key;const down=e=>{e.preventDefault();keys[k]=true;if(k==='punch'||k==='kick'||k==='special')attack(player,k)};
- const up=e=>{e.preventDefault();keys[k]=false};
+ const k=b.dataset.key;const down=e=>{
+  e.preventDefault();keys[k]=true;
+  if(k==='crouch'&&player&&player.ground)player.crouch=true;
+  if(k==='jump'&&player)startJump(player);
+  if(k==='punch'||k==='kick'||k==='special')attack(player,k);
+ };
+ const up=e=>{
+  e.preventDefault();keys[k]=false;
+  if(k==='crouch'&&player)player.crouch=false;
+ };
  b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointerleave',up);b.addEventListener('pointercancel',up);
 });
 </script></body></html>
