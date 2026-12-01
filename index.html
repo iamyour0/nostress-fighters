@@ -21,7 +21,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .hud{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;margin-bottom:10px}
 .sideHud{background:#111d33;border:1px solid #2d4568;padding:10px;border-radius:12px}.sideHud.right{text-align:right}
 .name{font-weight:800}.health{height:13px;background:#3b1d2b;border-radius:20px;overflow:hidden;margin-top:6px;border:1px solid #684154}
-.health>i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#27d69a,#b8f46a);transition:width .2s}
+.health>i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#27d69a,#b8f46a);transition:width .2s}\n.specialTrack{height:9px;background:#28243b;border:1px solid #79613a;border-radius:10px;overflow:hidden;margin-top:7px}.specialTrack>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#f39c35,#ffe66d);transition:width .2s}
 .roundInfo{text-align:center;min-width:115px}.roundInfo b{color:var(--gold);font-size:20px}.roundInfo small{display:block;color:#aab9d4}
 canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#101d31;border:1px solid #395477;border-radius:14px;touch-action:none}
 .controls{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px}.controlGroup{display:flex;gap:7px;flex-wrap:wrap}
@@ -42,7 +42,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#101d31
 </section>
 <section id="gameScreen">
 <div class="hud">
-<div class="sideHud"><div class="name" id="pName">PLAYER</div><div class="health"><i id="pHealth"></i></div><small id="pWins">승리 0</small></div>
+<div class="sideHud"><div class="name" id="pName">PLAYER</div><div class="health"><i id="pHealth"></i></div><div class="specialTrack"><i id="pSpecial"></i></div><small id="specialStatus">필살기 게이지 0% · 일반 공격 적중으로 충전</small><small id="pWins">승리 0</small></div>
 <div class="roundInfo"><b id="roundLabel">ROUND 1</b><small id="formatLabel">3판 2선승제</small><small id="stageLabel">상대 1 / 9</small></div>
 <div class="sideHud right"><div class="name" id="eName">CPU</div><div class="health"><i id="eHealth"></i></div><small id="eWins">승리 0</small></div>
 </div>
@@ -52,7 +52,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#101d31
 <div class="controlGroup"><button data-key="left">◀ 뒤로/이동</button><button data-key="right">이동 ▶</button><button data-key="jump">점프</button><button class="defense" data-key="crouch">앉기</button></div>
 <div class="controlGroup"><button class="attack" data-key="punch">주먹(상단) J</button><button class="attack" data-key="kick">발차기(하단) K</button><button class="special" data-key="special">필살기 L</button></div>
 </div>
-<div class="progress">회피 규칙: S로 앉으면 주먹 공격은 명중하지 않음 · W로 점프해 공중에 있으면 발차기는 명중하지 않음. J 주먹(상단) · K 발차기(하단) · L 필살기 · 뒤로 이동=자동 방어</div>
+<div class="progress"><b>필살기 사용법:</b> J 주먹 또는 K 발차기를 상대에게 맞히면 게이지가 충전됩니다. 게이지가 100%가 되면 L 키(모바일은 필살기 버튼)를 눌러 사용할 수 있습니다. 사용하면 게이지가 0%로 초기화됩니다.<br>회피: S로 앉으면 주먹 회피 · W로 점프하면 발차기 회피 · 상대 공격 순간 뒤로 이동하면 자동 방어</div>
 </section>
 </div>
 <div class="overlay" id="overlay"><div class="dialog"><h2 id="dialogTitle">ROUND CLEAR!</h2><p id="dialogText"></p><button class="primary" id="dialogBtn">다음 대결</button></div></div>
@@ -89,7 +89,7 @@ function flagBody(c,x,y,w,h){
  ctx.restore();ctx.strokeStyle='#e7efff';ctx.lineWidth=2;ctx.strokeRect(x,y,w,h);
 }
 function fighter(c,x,dir,isPlayer){
- return {c,x,y:390,vx:0,vy:0,dir,hp:100,max:100,ground:true,crouch:false,guard:false,attack:0,attackType:'punch',cool:0,flash:0,walk:0,isPlayer};
+ return {c,x,y:390,vx:0,vy:0,dir,hp:100,max:100,ground:true,crouch:false,guard:false,attack:0,attackType:'punch',cool:0,flash:0,walk:0,specialGauge:0,isPlayer};
 }
 function drawF(f){
  const x=f.x,y=f.y,flip=f.dir<0? -1:1;
@@ -124,43 +124,51 @@ function background(){
 }
 function render(){
  background();drawF(player);drawF(enemy);
- ctx.fillStyle='#fff9';ctx.font='14px system-ui';ctx.textAlign='center';ctx.fillText('J 주먹(상단)  ·  K 발차기(하단)  ·  W 점프  ·  S 앉기  ·  뒤로 이동=자동 방어  ·  L 필살기',480,510);
+ ctx.fillStyle='#fff9';ctx.font='14px system-ui';ctx.textAlign='center';ctx.fillText('J 주먹  ·  K 발차기  ·  W 점프  ·  S 앉기  ·  뒤로=방어  ·  필살기 L (게이지 100%)',480,510);
 }
 function updateHud(){
  $('pHealth').style.width=player.hp+'%';$('eHealth').style.width=enemy.hp+'%';
  $('pWins').textContent='승리 '+pWins;$('eWins').textContent='승리 '+eWins;
+ $('pSpecial').style.width=(player.specialGauge||0)+'%';
+ $('specialStatus').textContent=(player.specialGauge>=100?'필살기 사용 가능! L 키':'필살기 게이지 '+Math.floor(player.specialGauge||0)+'% · 공격 적중으로 충전');
  $('roundLabel').textContent='ROUND '+round;$('formatLabel').textContent=finalMatch?'5판 3선승제':'3판 2선승제';
  $('stageLabel').textContent=finalMatch?'FINAL BOSS':'상대 '+(stage+1)+' / 9';
 }
 function setMessage(t){$('message').textContent=t}
 function attack(f,type){
  if(!f||f.cool>0||f.hp<=0)return;
- f.attack=type==='special'?24:type==='kick'?18:12;
- f.attackType=type;
- f.cool=type==='special'?78:type==='kick'?38:24;
  const target=f.isPlayer?enemy:player;
  if(!target)return;
+ if(type==='special'&&(f.specialGauge||0)<100){
+  if(f.isPlayer)setMessage('필살기는 게이지 100%일 때 사용할 수 있어요. 주먹이나 발차기를 맞혀 게이지를 채우세요!');
+  return;
+ }
+ f.attack=type==='special'?24:type==='kick'?18:12;
+ f.attackType=type;
+ // 공격 사이 간격을 늘려 라운드가 진행되어도 전투 속도가 과도해지지 않게 조정
+ f.cool=type==='special'?105:type==='kick'?52:38;
  const distance=Math.abs(f.x-target.x);
  const range=type==='special'?230:type==='kick'?125:110;
  if(distance<range&&Math.abs(f.y-target.y)<125){
-  // 회피 규칙은 공격 판정에서 가장 먼저 적용:
-  // 주먹(상단)은 앉은 상대에게 절대 명중하지 않고,
-  // 발차기(하단)는 공중에 떠 있는 상대에게 절대 명중하지 않는다.
   const evaded=(type==='punch'&&target.crouch===true)||
                (type==='kick'&&target.ground===false);
   if(evaded){
-   if(f.isPlayer){
-    setMessage(type==='punch'?'상대가 앉아서 주먹을 피했습니다!':'상대가 점프해서 발차기를 피했습니다!');
-   }else{
-    setMessage(type==='punch'?'앉아서 상대의 주먹을 피했습니다!':'점프로 상대의 발차기를 피했습니다!');
-   }
+   if(f.isPlayer)setMessage(type==='punch'?'상대가 앉아서 주먹을 피했습니다!':'상대가 점프해서 발차기를 피했습니다!');
+   else setMessage(type==='punch'?'앉아서 상대의 주먹을 피했습니다!':'점프로 상대의 발차기를 피했습니다!');
   }else{
-   let dmg=(type==='special'?27:type==='kick'?15:10)*f.c.power;
+   let dmg=(type==='special'?34:type==='kick'?14:9)*f.c.power;
    if(type==='special'&&distance>145)dmg*=.72;
    if(target.guard)dmg*=.18;
    target.hp=Math.max(0,target.hp-dmg);
    target.flash=10;
-   target.x+=f.dir*(type==='kick'?20:13);
+   target.x+=f.dir*(type==='kick'?17:11);
+   if(type==='special'){
+    f.specialGauge=0;
+    if(f.isPlayer)setMessage('필살기 발동! 게이지가 초기화됐습니다.');
+   }else{
+    f.specialGauge=Math.min(100,(f.specialGauge||0)+(type==='kick'?34:25));
+    if(f.isPlayer)setMessage('공격 성공! 필살기 게이지 '+Math.floor(f.specialGauge)+'%');
+   }
   }
  }
  updateHud();
@@ -177,7 +185,7 @@ function controls(f,dt){
  f.cool=Math.max(0,f.cool-dt);f.attack=Math.max(0,f.attack-dt);f.flash=Math.max(0,f.flash-dt);
  if(f.isPlayer){
   f.vx=0;f.crouch=!!keys.crouch&&f.ground;
-  if(keys.left)f.vx=-4.2;if(keys.right)f.vx=4.2;
+  if(keys.left)f.vx=-3.35;if(keys.right)f.vx=3.35;
   if(keys.jump&&f.ground){f.vy=-12;f.ground=false;f.crouch=false;keys.jump=false}
   // 상대가 공격 동작 중일 때 상대에게서 멀어지는 방향 입력은 자동 방어로 처리
   const movingAway=(enemy.x>f.x&&keys.left)||(enemy.x<f.x&&keys.right);
@@ -185,14 +193,14 @@ function controls(f,dt){
  }else{
   const dx=player.x-f.x;f.dir=dx<0?-1:1;f.crouch=false;f.guard=false;
   // 다가오되 공격 중에는 가끔 물러서거나 공격 종류에 맞춰 회피
-  if(Math.abs(dx)>105)f.vx=Math.sign(dx)*(Math.abs(dx)>230?2.4:1.25);else f.vx=0;
+  if(Math.abs(dx)>105)f.vx=Math.sign(dx)*(Math.abs(dx)>230?1.65:0.85);else f.vx=0;
   if(player.attack>0&&Math.abs(dx)<140){
    if(player.attackType==='punch'&&f.ground&&Math.random()<.10)f.crouch=true;
    if(player.attackType==='kick'&&f.ground&&Math.random()<.035){f.vy=-10;f.ground=false}
    if(Math.random()<.025)f.guard=true;
   }
-  if(f.cool<=0&&Math.abs(dx)<(Math.random()<.2?220:115))attack(f,Math.random()<.12?'special':Math.random()<.48?'kick':'punch');
-  if(f.ground&&Math.random()<.002){f.vy=-10;f.ground=false}
+  if(f.cool<=0&&Math.abs(dx)<(Math.random()<.12?180:112))attack(f,(f.specialGauge>=100&&Math.random()<.12)?'special':(Math.random()<.42?'kick':'punch'));
+  if(f.ground&&Math.random()<.0008){f.vy=-10;f.ground=false}
  }
  f.x=Math.max(45,Math.min(915,f.x+f.vx*dt));f.y+=f.vy*dt;f.vy+=.55*dt;
  if(f.y>=390){f.y=390;f.vy=0;f.ground=true}
@@ -207,7 +215,7 @@ function loop(t){
 function beginRound(){
  gameOver=false;roundTimer=0;player=fighter(countries[chosen],220,1,true);
  enemy=fighter(countries[opponents[stage]],740,-1,false);
- pWins=0;eWins=0;round=1;updateHud();setMessage('J 주먹은 상단, K 발차기는 하단! 점프와 앉기로 피하고 뒤로 이동해 방어하세요.');
+ pWins=0;eWins=0;round=1;updateHud();setMessage('필살기: 주먹/발차기를 맞혀 게이지 100% 충전 후 L! 앉기는 주먹 회피, 점프는 발차기 회피.');
  if(raf)cancelAnimationFrame(raf);last=performance.now();raf=requestAnimationFrame(loop);
 }
 function resolveRound(){
