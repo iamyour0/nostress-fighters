@@ -12,7 +12,7 @@ h1{font-size:clamp(22px,4vw,34px);margin:4px 0;color:var(--gold);letter-spacing:
 button{border:1px solid #55739e;background:#1b3152;color:white;border-radius:10px;padding:10px 15px;font-weight:700;cursor:pointer}
 button:hover{filter:brightness(1.2)}button.primary{background:linear-gradient(90deg,#e8a93e,#ffcf70);color:#172036;border:0}
 button:disabled{opacity:.4;cursor:not-allowed}
-#selectScreen{margin-top:16px}.roster{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+#selectScreen{margin-top:16px}.settingsRow{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0 4px;padding:12px;background:#0c162a;border:1px solid #2b4265;border-radius:12px}.settingsRow label{font-weight:700}.settingsRow select{background:#172844;color:#fff;border:1px solid #55739e;border-radius:8px;padding:9px 12px;font-weight:700;min-width:130px}.roster{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
 .fighterCard{padding:10px 8px;text-align:center;min-width:0;background:#0c162a;border:1px solid #2b4265;border-radius:13px;cursor:pointer;transition:.15s}
 .fighterCard.selected{border:2px solid var(--gold);background:#253657;transform:translateY(-2px)}
 .fighterCard .mini{height:82px;display:flex;align-items:center;justify-content:center}
@@ -38,7 +38,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#101d31
 <div class="top"><div><h1>NO STRESS FIGHTERS</h1><div class="sub">WORLD CLASH · 국가 대항 격투 토너먼트</div></div><button id="restartTop">처음부터</button></div>
 <section id="selectScreen" class="panel">
 <h2>나의 국가 대표를 선택하세요</h2><div class="sub">선택한 캐릭터로 나머지 국가 대표와 차례로 대결합니다. 추가 2칸에서 목록에 없는 국가도 선택할 수 있으며, 국기는 캐릭터 몸통에 표시됩니다.</div>
-<div class="roster" id="roster"></div><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span id="pickInfo" class="sub">캐릭터를 선택하세요.</span><button class="primary" id="startBtn" disabled>대회 시작</button></div>
+<div class="settingsRow"><label for="difficulty">CPU 난이도</label><select id="difficulty"><option value="easy" selected>하 · 쉬움</option><option value="normal">중 · 보통</option><option value="hard">상 · 어려움</option></select><span class="sub" id="difficultyHint">상대의 체력과 공격 빈도가 낮아 초보자에게 적합합니다.</span></div><div class="roster" id="roster"></div><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span id="pickInfo" class="sub">캐릭터를 선택하세요.</span><button class="primary" id="startBtn" disabled>대회 시작</button></div>
 </section>
 <section id="gameScreen">
 <div class="hud">
@@ -76,6 +76,8 @@ const customSelections=[null,null];
 function flagFor(code){return [...code].map(ch=>String.fromCodePoint(127397+ch.charCodeAt(0))).join('')}
 function customCountry(slot,code){const name=regionNames.of(code)||code;return {id:'custom'+slot+'_'+code,name,flag:flagFor(code),colors:['#fff','#315b91'],pattern:'custom',power:1};}
 let chosen=0, opponents=[],stage=0,pWins=0,eWins=0,round=1,finalMatch=false,gameOver=false;
+let difficulty='easy';
+const difficultySettings={easy:{enemyHp:62,damage:.38,speed:.55,aggression:.34,cooldown:1.8,jump:.00012},normal:{enemyHp:82,damage:.62,speed:.82,aggression:.55,cooldown:1.25,jump:.00022},hard:{enemyHp:100,damage:.9,speed:1,aggression:.78,cooldown:.9,jump:.00035}};
 let player,enemy,keys={},last=0,raf=0,roundTimer=0;
 const $=id=>document.getElementById(id),canvas=$('arena'),ctx=canvas.getContext('2d');
 function flagBody(c,x,y,w,h){
@@ -96,7 +98,8 @@ function flagBody(c,x,y,w,h){
  ctx.restore();ctx.strokeStyle='#e7efff';ctx.lineWidth=2;ctx.strokeRect(x,y,w,h);
 }
 function fighter(c,x,dir,isPlayer){
- return {c,x,y:390,vx:0,vy:0,dir,hp:isPlayer?100:72,max:isPlayer?100:72,ground:true,crouch:false,guard:false,attack:0,attackType:'punch',cool:0,flash:0,walk:0,specialGauge:0,isPlayer};
+ const cfg=difficultySettings[difficulty];const enemyHp=cfg.enemyHp;
+ return {c,x,y:390,vx:0,vy:0,dir,hp:isPlayer?100:enemyHp,max:isPlayer?100:enemyHp,ground:true,crouch:false,guard:false,attack:0,attackType:'punch',cool:0,flash:0,walk:0,specialGauge:0,isPlayer};
 }
 function drawF(f){
  const x=f.x,y=f.y,flip=f.dir<0? -1:1;
@@ -122,12 +125,51 @@ function drawF(f){
  ctx.restore();
 }
 function background(){
- const g=ctx.createLinearGradient(0,0,0,540);g.addColorStop(0,'#162a49');g.addColorStop(.68,'#263b55');g.addColorStop(.69,'#24344a');g.addColorStop(1,'#101a2b');ctx.fillStyle=g;ctx.fillRect(0,0,960,540);
- ctx.fillStyle='#ffffff0b';for(let i=0;i<8;i++){ctx.fillRect(i*130+25,130,3,245)}
- ctx.fillStyle='#d5e6ff18';ctx.fillRect(0,375,960,5);
- ctx.fillStyle='#0a1224';ctx.fillRect(0,410,960,130);
- ctx.strokeStyle='#516987';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,410);ctx.lineTo(960,410);ctx.stroke();
- ctx.fillStyle='#fff';ctx.font='bold 26px system-ui';ctx.textAlign='center';ctx.fillText('WORLD CLASH ARENA',480,65);
+ // 경기 배경은 현재 대결 상대 국가에 맞춰 변경
+ const c=enemy?.c||baseCountries[1];
+ const themes={
+  kr:{sky:'#182f4d',far:'#526d82',near:'#263d50',ground:'#172638',label:'KOREA · PALACE',scene:'palace'},
+  jp:{sky:'#382b50',far:'#8d657f',near:'#493c57',ground:'#211d31',label:'JAPAN · PAGODA',scene:'pagoda'},
+  us:{sky:'#172c4d',far:'#536b89',near:'#293b59',ground:'#17243a',label:'USA · CITY',scene:'city'},
+  cn:{sky:'#542d35',far:'#a65b45',near:'#583b3b',ground:'#281d27',label:'CHINA · TEMPLE',scene:'temple'},
+  br:{sky:'#164b4b',far:'#32816a',near:'#1e594e',ground:'#12332e',label:'BRAZIL · RAINFOREST',scene:'forest'},
+  uk:{sky:'#29394c',far:'#77818b',near:'#3c4a59',ground:'#202b39',label:'UNITED KINGDOM · LONDON',scene:'clock'},
+  fr:{sky:'#34415d',far:'#9a8491',near:'#4a526b',ground:'#242a3d',label:'FRANCE · PARIS',scene:'tower'},
+  de:{sky:'#384354',far:'#77808a',near:'#4c5660',ground:'#252c37',label:'GERMANY · CASTLE',scene:'castle'},
+  in:{sky:'#704b3b',far:'#c18b61',near:'#765744',ground:'#30251f',label:'INDIA · TAJ MAHAL',scene:'dome'},
+  mx:{sky:'#3b584d',far:'#9b9a62',near:'#596443',ground:'#292e25',label:'MEXICO · PYRAMID',scene:'pyramid'}
+ };
+ const t=themes[c.id]||{sky:'#263b55',far:'#60748a',near:'#344b60',ground:'#182638',label:(c.name+' · WORLD ARENA').toUpperCase(),scene:'generic'};
+ const g=ctx.createLinearGradient(0,0,0,540);g.addColorStop(0,t.sky);g.addColorStop(.68,t.far);g.addColorStop(.69,t.near);g.addColorStop(1,t.ground);ctx.fillStyle=g;ctx.fillRect(0,0,960,540);
+ // 멀리 보이는 국가별 랜드마크 실루엣
+ ctx.save();ctx.globalAlpha=.48;ctx.fillStyle='#101827';ctx.strokeStyle='#d8d9c8';ctx.lineWidth=5;
+ if(t.scene==='palace'){
+  ctx.fillRect(180,225,600,145);ctx.fillRect(225,185,510,45);ctx.beginPath();ctx.moveTo(150,190);ctx.lineTo(480,105);ctx.lineTo(810,190);ctx.closePath();ctx.fill();ctx.fillRect(300,145,360,30);
+  for(let x=235;x<760;x+=85){ctx.fillRect(x,235,18,135)}
+ }else if(t.scene==='pagoda'||t.scene==='temple'){
+  for(let k=0;k<3;k++){let y=155+k*72,w=300-k*75,x=480-w/2;ctx.fillRect(x+25,y+22,w-50,45);ctx.beginPath();ctx.moveTo(x,y+22);ctx.lineTo(480,y-18);ctx.lineTo(x+w,y+22);ctx.closePath();ctx.fill()}
+  ctx.fillRect(465,110,30,260);
+ }else if(t.scene==='city'){
+  for(let i=0;i<9;i++){let x=100+i*90,h=100+(i*47%130);ctx.fillRect(x,370-h,58,h);for(let yy=385-h;yy<360;yy+=28)for(let xx=x+12;xx<x+48;xx+=22){ctx.fillStyle='#d9d6b0';ctx.fillRect(xx,yy,8,10)}ctx.fillStyle='#101827'}
+ }else if(t.scene==='forest'){
+  for(let x=80;x<900;x+=95){ctx.fillRect(x-8,230,16,155);ctx.beginPath();ctx.arc(x,220,55,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(x-28,255,38,0,Math.PI*2);ctx.fill()}
+ }else if(t.scene==='clock'){
+  ctx.fillRect(445,160,70,220);ctx.beginPath();ctx.moveTo(430,160);ctx.lineTo(480,85);ctx.lineTo(530,160);ctx.closePath();ctx.fill();ctx.beginPath();ctx.arc(480,190,25,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(480,190);ctx.lineTo(480,170);ctx.moveTo(480,190);ctx.lineTo(495,198);ctx.stroke();
+ }else if(t.scene==='tower'){
+  ctx.beginPath();ctx.moveTo(480,100);ctx.lineTo(430,370);ctx.lineTo(530,370);ctx.closePath();ctx.fill();ctx.fillRect(445,220,70,12);ctx.fillRect(435,290,90,12);ctx.fillRect(420,365,120,15);
+ }else if(t.scene==='castle'){
+  ctx.fillRect(260,235,440,140);ctx.fillRect(235,190,65,185);ctx.fillRect(660,190,65,185);ctx.beginPath();ctx.moveTo(235,190);ctx.lineTo(267,135);ctx.lineTo(300,190);ctx.moveTo(660,190);ctx.lineTo(692,135);ctx.lineTo(725,190);ctx.fill();
+ }else if(t.scene==='dome'){
+  ctx.fillRect(270,270,420,105);ctx.beginPath();ctx.arc(480,270,110,Math.PI,0);ctx.fill();ctx.fillRect(465,125,30,40);ctx.beginPath();ctx.arc(480,122,12,0,Math.PI*2);ctx.fill();ctx.fillRect(330,215,35,155);ctx.fillRect(595,215,35,155);
+ }else if(t.scene==='pyramid'){
+  for(let x of [330,610]){ctx.beginPath();ctx.moveTo(x,150);ctx.lineTo(x-150,375);ctx.lineTo(x+150,375);ctx.closePath();ctx.fill();ctx.strokeStyle='#d5c48c';ctx.beginPath();ctx.moveTo(x-100,300);ctx.lineTo(x+100,300);ctx.moveTo(x-65,250);ctx.lineTo(x+65,250);ctx.stroke()}
+ }else{
+  for(let i=0;i<7;i++){ctx.fillRect(100+i*125,240-(i%3)*35,75,140+(i%3)*35)}
+ }
+ ctx.restore();
+ ctx.fillStyle='#d5e6ff18';ctx.fillRect(0,375,960,5);ctx.fillStyle='#0a1224';ctx.fillRect(0,410,960,130);ctx.strokeStyle='#8799b0';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,410);ctx.lineTo(960,410);ctx.stroke();
+ ctx.fillStyle='#fff';ctx.font='bold 25px system-ui';ctx.textAlign='center';ctx.fillText(t.label,480,65);
+ ctx.font='42px sans-serif';ctx.fillText(c.flag,480,115);
 }
 function render(){
  background();drawF(player);drawF(enemy);
@@ -140,6 +182,7 @@ function updateHud(){
  $('specialStatus').textContent=(player.specialGauge>=100?'필살기 사용 가능! L 키':'필살기 게이지 '+Math.floor(player.specialGauge||0)+'% · 공격 적중으로 충전');
  $('roundLabel').textContent='ROUND '+round;$('formatLabel').textContent=finalMatch?'5판 3선승제':'3판 2선승제';
  $('stageLabel').textContent=finalMatch?'FINAL BOSS':'상대 '+(stage+1)+' / '+opponents.length;
+ $('eName').textContent=enemy.c.flag+' '+enemy.c.name;
 }
 function setMessage(t){$('message').textContent=t}
 function attack(f,type){
@@ -153,7 +196,8 @@ function attack(f,type){
  f.attack=type==='special'?24:type==='kick'?18:12;
  f.attackType=type;
  // 공격 사이 간격을 늘려 라운드가 진행되어도 전투 속도가 과도해지지 않게 조정
- f.cool=f.isPlayer?(type==='special'?105:type==='kick'?52:38):(type==='special'?150:type==='kick'?110:85);
+ const cpuCool=difficultySettings[difficulty].cooldown;
+ f.cool=f.isPlayer?(type==='special'?105:type==='kick'?52:38):(type==='special'?150:type==='kick'?110:85)*cpuCool;
  const distance=Math.abs(f.x-target.x);
  const range=type==='special'?230:type==='kick'?125:110;
  if(distance<range&&Math.abs(f.y-target.y)<125){
@@ -163,7 +207,7 @@ function attack(f,type){
    if(f.isPlayer)setMessage(type==='punch'?'상대가 앉아서 주먹을 피했습니다!':'상대가 점프해서 발차기를 피했습니다!');
    else setMessage(type==='punch'?'앉아서 상대의 주먹을 피했습니다!':'점프로 상대의 발차기를 피했습니다!');
   }else{
-   let dmg=(type==='special'?34:type==='kick'?14:9)*f.c.power*(f.isPlayer?1:.62);
+   let dmg=(type==='special'?34:type==='kick'?14:9)*f.c.power*(f.isPlayer?1:difficultySettings[difficulty].damage);
    if(type==='special'&&distance>145)dmg*=.72;
    if(target.guard)dmg*=.18;
    target.hp=Math.max(0,target.hp-dmg);
@@ -200,14 +244,15 @@ function controls(f,dt){
  }else{
   const dx=player.x-f.x;f.dir=dx<0?-1:1;f.crouch=false;f.guard=false;
   // 다가오되 공격 중에는 가끔 물러서거나 공격 종류에 맞춰 회피
-  if(Math.abs(dx)>105)f.vx=Math.sign(dx)*(Math.abs(dx)>230?1.05:0.48);else f.vx=0;
+  const cfg=difficultySettings[difficulty];
+  if(Math.abs(dx)>105)f.vx=Math.sign(dx)*(Math.abs(dx)>230?1.05:0.48)*cfg.speed;else f.vx=0;
   if(player.attack>0&&Math.abs(dx)<140){
    if(player.attackType==='punch'&&f.ground&&Math.random()<.10)f.crouch=true;
    if(player.attackType==='kick'&&f.ground&&Math.random()<.035){f.vy=-10;f.ground=false}
    if(Math.random()<.025)f.guard=true;
   }
-  if(f.cool<=0&&Math.abs(dx)<(Math.random()<.08?160:105)&&Math.random()<.72)attack(f,(f.specialGauge>=100&&Math.random()<.06)?'special':(Math.random()<.35?'kick':'punch'));
-  if(f.ground&&Math.random()<.00035){f.vy=-10;f.ground=false}
+  if(f.cool<=0&&Math.abs(dx)<(Math.random()<.08?160:105)&&Math.random()<cfg.aggression)attack(f,(f.specialGauge>=100&&Math.random()<.06)?'special':(Math.random()<.35?'kick':'punch'));
+  if(f.ground&&Math.random()<cfg.jump){f.vy=-10;f.ground=false}
  }
  f.x=Math.max(45,Math.min(915,f.x+f.vx*dt));f.y+=f.vy*dt;f.vy+=.55*dt;
  if(f.y>=390){f.y=390;f.vy=0;f.ground=true}
@@ -255,7 +300,8 @@ function renderRoster(){
   $('roster').appendChild(d);
  }
 }
-$('startBtn').disabled=false;renderRoster();$('pickInfo').textContent='한국 대표가 기본 선택되어 있습니다. 난이도: 쉬움';
+$('startBtn').disabled=false;renderRoster();$('pickInfo').textContent='한국 대표가 기본 선택되어 있습니다.';
+$('difficulty').onchange=()=>{difficulty=$('difficulty').value;const hints={easy:'상대의 체력과 공격 빈도가 낮아 초보자에게 적합합니다.',normal:'상대가 적당한 속도와 빈도로 공격합니다.',hard:'상대의 체력·공격력·속도가 높아집니다.'};$('difficultyHint').textContent=hints[difficulty];};
 $('startBtn').onclick=()=>{opponents=countries.map((_,i)=>i).filter(i=>i!==chosen);stage=0;finalMatch=false;$('selectScreen').style.display='none';$('gameScreen').style.display='block';beginRound();};
 $('restartTop').onclick=()=>location.reload();
 const keyMap={a:'left',d:'right',w:'jump',s:'crouch',j:'punch',k:'kick',l:'special'};
