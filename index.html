@@ -25,7 +25,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .roundInfo{text-align:center;min-width:115px}.roundInfo b{color:var(--gold);font-size:20px}.roundInfo small{display:block;color:#aab9d4}
 canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#101d31;border:1px solid #395477;border-radius:14px;touch-action:none}
 .controls{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px}.controlGroup{display:flex;gap:7px;flex-wrap:wrap}
-.controlGroup button{min-width:54px;min-height:48px}.controlGroup .attack{background:#56314a;border-color:#a85a7e}.controlGroup .special{background:#624b20;border-color:#b9974c}
+.controlGroup button{min-width:54px;min-height:48px}.controlGroup .attack{background:#56314a;border-color:#a85a7e}.controlGroup .special{background:#624b20;border-color:#b9974c}.controlGroup .defense{background:#24475a;border-color:#59a9c9}
 #message{min-height:26px;text-align:center;color:#ffe3a3;font-weight:700;margin:10px}
 .overlay{position:fixed;inset:0;background:#030712d9;display:none;align-items:center;justify-content:center;padding:18px;z-index:5}
 .dialog{width:min(480px,100%);text-align:center;background:#14223b;border:1px solid #5a7194;border-radius:18px;padding:24px;box-shadow:0 20px 70px #0009}
@@ -49,10 +49,10 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#101d31
 <canvas id="arena" width="960" height="540"></canvas>
 <div id="message">상대를 향해 이동하고 공격하세요!</div>
 <div class="controls">
-<div class="controlGroup"><button data-key="left">◀ 이동</button><button data-key="right">이동 ▶</button><button data-key="jump">점프</button><button data-key="guard">방어</button></div>
-<div class="controlGroup"><button class="attack" data-key="light">약공격 A</button><button class="attack" data-key="heavy">강공격 S</button><button class="special" data-key="special">필살기 D</button></div>
+<div class="controlGroup"><button data-key="left">◀ 뒤로/이동</button><button data-key="right">이동 ▶</button><button data-key="jump">점프</button><button class="defense" data-key="crouch">앉기</button></div>
+<div class="controlGroup"><button class="attack" data-key="punch">주먹(상단) J</button><button class="attack" data-key="kick">발차기(하단) K</button><button class="special" data-key="special">필살기 L</button></div>
 </div>
-<div class="progress">키보드: A/D 이동 · W 점프 · S 방어 · J 약공격 · K 강공격 · L 필살기</div>
+<div class="progress">조작: A/D 이동 · W 점프 · S 앉기 · J 주먹(상단) · K 발차기(하단) · L 필살기. 상대 공격 순간 반대 방향으로 이동하면 자동 방어!</div>
 </section>
 </div>
 <div class="overlay" id="overlay"><div class="dialog"><h2 id="dialogTitle">ROUND CLEAR!</h2><p id="dialogText"></p><button class="primary" id="dialogBtn">다음 대결</button></div></div>
@@ -89,11 +89,11 @@ function flagBody(c,x,y,w,h){
  ctx.restore();ctx.strokeStyle='#e7efff';ctx.lineWidth=2;ctx.strokeRect(x,y,w,h);
 }
 function fighter(c,x,dir,isPlayer){
- return {c,x,y:390,vx:0,vy:0,dir,hp:100,max:100,ground:true,guard:false,attack:0,attackType:'light',cool:0,flash:0,walk:0,isPlayer};
+ return {c,x,y:390,vx:0,vy:0,dir,hp:100,max:100,ground:true,crouch:false,guard:false,attack:0,attackType:'punch',cool:0,flash:0,walk:0,isPlayer};
 }
 function drawF(f){
  const x=f.x,y=f.y,flip=f.dir<0? -1:1;
- ctx.save();ctx.translate(x,y);ctx.scale(flip,1);
+ ctx.save();ctx.translate(x,y);ctx.scale(flip,f.crouch&&f.ground?.72:1);
  // shadow
  ctx.fillStyle='#0007';ctx.beginPath();ctx.ellipse(0,7,42,9,0,0,7);ctx.fill();
  // legs
@@ -101,16 +101,16 @@ function drawF(f){
  ctx.beginPath();ctx.moveTo(-13,-42);ctx.lineTo(-19,-8);ctx.moveTo(13,-42);ctx.lineTo(20,-8);ctx.stroke();
  ctx.fillStyle='#e4e9f2';ctx.fillRect(-34,-12,28,11);ctx.fillRect(8,-12,29,11);
  // torso flag
- flagBody(f.c,-27,-113,54,76);
+ flagBody(f.c,-32,-116,64,88);
  // arms
  ctx.strokeStyle='#e4e9f2';ctx.lineWidth=13;ctx.beginPath();ctx.moveTo(-25,-102);ctx.lineTo(-39,-72);ctx.moveTo(25,-102);ctx.lineTo(39,-76);ctx.stroke();
  ctx.fillStyle='#e8b78e';ctx.beginPath();ctx.arc(0,-130,24,0,7);ctx.fill();
  ctx.fillStyle='#18243b';ctx.beginPath();ctx.arc(0,-139,25,Math.PI,Math.PI*2);ctx.fill();ctx.fillRect(-23,-140,46,8);
  ctx.fillStyle='#17223a';ctx.fillRect(-15,-134,5,3);ctx.fillRect(10,-134,5,3);
- ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText(f.c.flag,0,-83);
+ // 몸통의 국기 문양이 가려지지 않도록 별도 이모지는 표시하지 않음
  // guard / attack visual
  if(f.guard){ctx.strokeStyle='#65cfff';ctx.lineWidth=5;ctx.beginPath();ctx.arc(16,-80,42,-1.5,1.5);ctx.stroke()}
- if(f.attack>0){ctx.strokeStyle=f.attackType==='special'?'#ffd166':'#fff';ctx.lineWidth=f.attackType==='heavy'?8:5;ctx.beginPath();ctx.moveTo(30,-87);ctx.lineTo(f.attackType==='special'?105:78,-95);ctx.stroke()}
+ if(f.attack>0){ctx.strokeStyle=f.attackType==='special'?'#ffd166':'#fff';ctx.lineWidth=f.attackType==='special'?9:7;ctx.beginPath();if(f.attackType==='kick'){ctx.moveTo(12,-42);ctx.lineTo(88,-22)}else{ctx.moveTo(30,-87);ctx.lineTo(f.attackType==='special'?125:82,-98)}ctx.stroke()}
  if(f.flash>0){ctx.fillStyle='#fff8';ctx.beginPath();ctx.arc(0,-90,60,0,7);ctx.fill()}
  ctx.restore();
 }
@@ -124,7 +124,7 @@ function background(){
 }
 function render(){
  background();drawF(player);drawF(enemy);
- ctx.fillStyle='#fff9';ctx.font='14px system-ui';ctx.textAlign='center';ctx.fillText('A / D 이동     W 점프     J / K 공격     L 필살기     S 방어',480,510);
+ ctx.fillStyle='#fff9';ctx.font='14px system-ui';ctx.textAlign='center';ctx.fillText('J 주먹(상단)  ·  K 발차기(하단)  ·  W 점프  ·  S 앉기  ·  뒤로 이동=자동 방어  ·  L 필살기',480,510);
 }
 function updateHud(){
  $('pHealth').style.width=player.hp+'%';$('eHealth').style.width=enemy.hp+'%';
@@ -135,27 +135,43 @@ function updateHud(){
 function setMessage(t){$('message').textContent=t}
 function attack(f,type){
  if(f.cool>0||f.hp<=0)return;
- f.attack=type==='special'?24:type==='heavy'?18:12;f.attackType=type;f.cool=type==='special'?75:type==='heavy'?40:24;
+ f.attack=type==='special'?24:type==='kick'?18:12;f.attackType=type;f.cool=type==='special'?78:type==='kick'?38:24;
  const distance=Math.abs(f.x-(f.isPlayer?enemy.x:player.x));
  const target=f.isPlayer?enemy:player;
- if(distance<(type==='special'?220:115)&&Math.abs(f.y-target.y)<75){
-  if(type==='special'&&distance>120){target.hp=Math.max(0,target.hp-12*f.c.power);target.flash=10}
-  else if(distance<=(type==='special'?220:105)){let dmg=(type==='special'?25:type==='heavy'?16:9)*f.c.power;if(target.guard)dmg*=.22;target.hp=Math.max(0,target.hp-dmg);target.flash=10;target.x+=f.dir*(type==='heavy'?22:12)}
+ const range=type==='special'?230:type==='kick'?125:110;
+ if(distance<range&&Math.abs(f.y-target.y)<95){
+  // 주먹은 상단: 앉으면 회피. 발차기는 하단: 점프하면 회피.
+  const evaded=(type==='punch'&&target.crouch)||(type==='kick'&&!target.ground);
+  if(!evaded){
+   let dmg=(type==='special'?27:type==='kick'?15:10)*f.c.power;
+   if(type==='special'&&distance>145)dmg*=.72;
+   if(target.guard)dmg*=.18;
+   target.hp=Math.max(0,target.hp-dmg);target.flash=10;
+   target.x+=f.dir*(type==='kick'?20:13);
+  }
  }
  updateHud();
 }
 function controls(f,dt){
  if(f.hp<=0)return;
  f.cool=Math.max(0,f.cool-dt);f.attack=Math.max(0,f.attack-dt);f.flash=Math.max(0,f.flash-dt);
- f.guard=f.isPlayer?!!keys.guard:false;
  if(f.isPlayer){
-  f.vx=0;if(keys.left)f.vx=-4.2;if(keys.right)f.vx=4.2;
-  if(keys.jump&&f.ground){f.vy=-12;f.ground=false;keys.jump=false}
+  f.vx=0;f.crouch=!!keys.crouch&&f.ground;
+  if(keys.left)f.vx=-4.2;if(keys.right)f.vx=4.2;
+  if(keys.jump&&f.ground){f.vy=-12;f.ground=false;f.crouch=false;keys.jump=false}
+  // 상대가 공격 동작 중일 때 상대에게서 멀어지는 방향 입력은 자동 방어로 처리
+  const movingAway=(enemy.x>f.x&&keys.left)||(enemy.x<f.x&&keys.right);
+  f.guard=enemy.attack>0&&movingAway;
  }else{
-  const dx=player.x-f.x;f.dir=dx<0?-1:1;
-  if(Math.abs(dx)>95)f.vx=Math.sign(dx)* (Math.abs(dx)>230?2.4:1.25);else f.vx=0;
-  f.guard=Math.abs(dx)<110&&Math.random()<.018;
-  if(f.cool<=0&&Math.abs(dx)<(Math.random()<.2?210:105)){attack(f,Math.random()<.12?'special':Math.random()<.45?'heavy':'light')}
+  const dx=player.x-f.x;f.dir=dx<0?-1:1;f.crouch=false;f.guard=false;
+  // 다가오되 공격 중에는 가끔 물러서거나 공격 종류에 맞춰 회피
+  if(Math.abs(dx)>105)f.vx=Math.sign(dx)*(Math.abs(dx)>230?2.4:1.25);else f.vx=0;
+  if(player.attack>0&&Math.abs(dx)<140){
+   if(player.attackType==='punch'&&f.ground&&Math.random()<.10)f.crouch=true;
+   if(player.attackType==='kick'&&f.ground&&Math.random()<.035){f.vy=-10;f.ground=false}
+   if(Math.random()<.025)f.guard=true;
+  }
+  if(f.cool<=0&&Math.abs(dx)<(Math.random()<.2?220:115))attack(f,Math.random()<.12?'special':Math.random()<.48?'kick':'punch');
   if(f.ground&&Math.random()<.002){f.vy=-10;f.ground=false}
  }
  f.x=Math.max(45,Math.min(915,f.x+f.vx*dt));f.y+=f.vy*dt;f.vy+=.55*dt;
@@ -171,7 +187,7 @@ function loop(t){
 function beginRound(){
  gameOver=false;roundTimer=0;player=fighter(countries[chosen],220,1,true);
  enemy=fighter(countries[opponents[stage]],740,-1,false);
- pWins=0;eWins=0;round=1;updateHud();setMessage('상대를 향해 이동하고 공격하세요!');
+ pWins=0;eWins=0;round=1;updateHud();setMessage('J 주먹은 상단, K 발차기는 하단! 점프와 앉기로 피하고 뒤로 이동해 방어하세요.');
  if(raf)cancelAnimationFrame(raf);last=performance.now();raf=requestAnimationFrame(loop);
 }
 function resolveRound(){
@@ -185,7 +201,7 @@ function resolveRound(){
   }else{showDialog('아쉽게 패배했습니다','다시 도전해 우승에 도전하세요.','재도전',()=>beginRound())}
  }else{
   round++;showDialog('다음 라운드','현재 전적 '+pWins+'승 '+eWins+'패. 먼저 '+need+'승을 거두면 대결에서 승리합니다.','계속',()=>{
-   gameOver=false;player.hp=100;enemy.hp=100;player.x=220;enemy.x=740;player.y=enemy.y=390;player.vy=enemy.vy=0;player.cool=enemy.cool=0;player.attack=enemy.attack=0;updateHud();last=performance.now();raf=requestAnimationFrame(loop)
+   gameOver=false;player.hp=100;enemy.hp=100;player.x=220;enemy.x=740;player.y=enemy.y=390;player.vy=enemy.vy=0;player.cool=enemy.cool=0;player.attack=enemy.attack=0;player.crouch=enemy.crouch=false;player.guard=enemy.guard=false;updateHud();last=performance.now();raf=requestAnimationFrame(loop)
   });
  }
 }
@@ -197,11 +213,11 @@ function renderRoster(){
 $('startBtn').disabled=false;renderRoster();$('pickInfo').textContent='한국 대표가 기본 선택되어 있습니다.';
 $('startBtn').onclick=()=>{opponents=countries.map((_,i)=>i).filter(i=>i!==chosen);stage=0;finalMatch=false;$('selectScreen').style.display='none';$('gameScreen').style.display='block';beginRound();};
 $('restartTop').onclick=()=>location.reload();
-const keyMap={a:'left',d:'right',w:'jump',s:'guard',j:'light',k:'heavy',l:'special'};
-window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(keyMap[k]){keys[keyMap[k]]=true;e.preventDefault();if(k==='j')attack(player,'light');if(k==='k')attack(player,'heavy');if(k==='l')attack(player,'special')}});
+const keyMap={a:'left',d:'right',w:'jump',s:'crouch',j:'punch',k:'kick',l:'special'};
+window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(keyMap[k]){keys[keyMap[k]]=true;e.preventDefault();if(k==='j')attack(player,'punch');if(k==='k')attack(player,'kick');if(k==='l')attack(player,'special')}});
 window.addEventListener('keyup',e=>{let k=e.key.toLowerCase();if(keyMap[k])keys[keyMap[k]]=false});
 document.querySelectorAll('[data-key]').forEach(b=>{
- const k=b.dataset.key;const down=e=>{e.preventDefault();keys[k]=true;if(k==='light'||k==='heavy'||k==='special')attack(player,k)};
+ const k=b.dataset.key;const down=e=>{e.preventDefault();keys[k]=true;if(k==='punch'||k==='kick'||k==='special')attack(player,k)};
  const up=e=>{e.preventDefault();keys[k]=false};
  b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointerleave',up);b.addEventListener('pointercancel',up);
 });
